@@ -1,217 +1,130 @@
 # Veon
 
-Trust-based Social Engagement Marketplace — mempertemukan **Customer** dan **Worker** dengan pembayaran berbasis blockchain (Base + USDC).
+> **A Trust-Based Social Engagement Marketplace powered by Base Blockchain.**
+
+Veon is a next-generation engagement marketplace that connects **Customers** who want to grow their social media presence with **Workers** who complete engagement tasks in exchange for rewards.
+
+Unlike traditional micro-task platforms, Veon is built around a **trust-first ecosystem**, combining decentralized payments, identity verification, reputation systems, and intelligent task management to create a fair, scalable, and transparent marketplace.
 
 ---
 
-## Overview
+## Key Features
 
-Veon adalah platform marketplace engagement media sosial. Customer membuat campaign untuk mendapatkan engagement (like, follow, comment, dll) dari worker yang terverifikasi. Worker menyelesaikan task dan mendapat reward dalam bentuk Point yang dapat di-convert ke USDC.
+* **Blockchain-Powered Economy**
+  * USDC payments on Base
+  * Internal Point System
+  * Secure escrow mechanism
+  * Transparent treasury management
+
+* **Trust-Based Identity**
+  * Wallet authentication
+  * Google, Twitter/X, and Discord integration
+  * Multi-level identity verification
+  * Anti multi-account protection
+
+* **Advanced Campaign Management**
+  * Reusable campaign templates
+  * Multi-step task workflows
+  * Bulk verification
+  * Campaign analytics
+
+* **Worker Relationship Management**
+  * Trusted Workers
+  * Worker Groups
+  * Custom Worker Tags
+  * Reputation & Trust Score
+
+* **Built-in Marketplace Economy**
+  * Internal Point Wallet
+  * Deposit & Withdrawal
+  * Escrow-based reward distribution
+  * Automated transaction history
+
+* **Security First**
+  * Audit logs
+  * Role-based access control
+  * Fraud detection
+  * Wallet signature authentication
 
 ---
 
-## Tech Stack
+## Vision
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | Next.js, React, TypeScript, TailwindCSS, shadcn/ui |
-| **Backend** | NestJS, TypeScript, Prisma, PostgreSQL |
-| **Cache/Queue** | Redis, BullMQ |
-| **Auth** | Google OAuth 2.0, SIWE (Sign-In with Ethereum), JWT |
-| **Blockchain** | Base (L2), USDC, viem, wagmi |
-| **API Docs** | Swagger (OpenAPI) |
-| **Package Manager** | pnpm (monorepo) |
+To become the most trusted platform for social engagement campaigns by combining the transparency of blockchain with the flexibility of modern SaaS applications.
 
 ---
 
 ## Architecture
 
-```mermaid
-graph TB
-    Client["🌐 Client<br/>(Next.js Web)"]
-    API["⚡ NestJS API<br/>:3001"]
-    Swagger["📄 Swagger Docs<br/>/api/docs"]
-    DB[("🐘 PostgreSQL")]
-    Redis[("🔴 Redis")]
-    Queue["📬 BullMQ Queue"]
-    Blockchain["⛓️ Base Network"]
+Veon is designed using a modular, domain-driven architecture to support long-term scalability.
 
-    Client -->|REST API| API
-    Client -.->|API Docs| Swagger
-    API --> DB
-    API --> Redis
-    API --> Queue
-    API -->|USDC Transfer| Blockchain
+Core domains include:
 
-    subgraph Backend Modules
-        Auth["🔐 Auth"]
-        Wallet["💰 Wallet"]
-        Campaign["📢 Campaign"]
-        Task["📋 Task"]
-        Withdraw["💸 Withdraw"]
-    end
+* Identity
+* Campaign
+* Template
+* Submission
+* Wallet
+* Treasury
+* Reputation
+* Analytics
+* Notification
+* Audit
+* Blockchain Integration
 
-    API --- Auth
-    API --- Wallet
-    API --- Campaign
-    API --- Task
-    API --- Withdraw
-```
+This architecture enables Veon to scale from thousands to millions of tasks without requiring major architectural changes.
 
 ---
 
-## Authentication Flow
+## Supported Platforms (MVP)
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant FE as Frontend
-    participant BE as Backend
-    participant Google as Google OAuth
-    participant Wallet as MetaMask/Rabby
+* Twitter / X
+* Instagram
+* TikTok
+* YouTube
+* Facebook
 
-    User->>FE: Click Login with Google
-    FE->>Google: Redirect to Google OAuth
-    Google-->>FE: Return auth code
-    FE->>BE: POST /auth/google/callback {code}
-    BE->>Google: Exchange code for token
-    Google-->>BE: Return user info
-    BE->>BE: Create/Find user
-    BE-->>FE: Set JWT cookie + user data
-
-    Note over User,Wallet: Optional: Connect Wallet
-
-    User->>FE: Click Connect Wallet
-    FE->>Wallet: Request connection
-    Wallet-->>FE: Return wallet address
-    FE->>Wallet: Request signature (SIWE)
-    Wallet-->>FE: Return signature
-    FE->>BE: POST /auth/wallet/verify {address, signature}
-    BE->>BE: Verify SIWE signature
-    BE->>BE: Assign identity tier
-    BE-->>FE: Updated user + tier
-```
+Additional platforms will be introduced in future releases.
 
 ---
 
-## Deposit Flow
+## Core Principles
 
-```mermaid
-sequenceDiagram
-    actor Customer
-    participant FE as Frontend
-    participant BE as Backend
-    participant Wallet as Customer Wallet
-    participant Blockchain as Base Network
-    participant Treasury as Treasury Wallet
-
-    Customer->>FE: Click Deposit
-    FE->>Wallet: Request USDC transfer
-    Wallet->>Blockchain: Transfer USDC to Treasury
-    Blockchain-->>BE: Emit Transfer Event
-    BE->>BE: Validate transaction on-chain
-    BE->>BE: Calculate points (1 USDC = 100 Points)
-    BE->>BE: Mint internal points
-    BE->>BE: Update wallet balance
-    BE->>BE: Create audit log
-    BE-->>FE: Balance updated
-    FE-->>Customer: Points added ✓
-```
+* Trust over quantity
+* Security by design
+* Transparent economy
+* Modular architecture
+* API-first development
+* Scalable infrastructure
+* Developer-friendly codebase
 
 ---
 
-## Campaign Lifecycle
+## Technology Stack
 
-```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Published : Lock Points & Publish
-    Published --> Active : Worker Claims Task
-    Active --> Published : New Worker Claims
-    Active --> Reviewing : All Tasks Submitted
-    Reviewing --> Completed : All Reviewed
-    Completed --> Closed : Refund Remaining
-    Draft --> Cancelled : Cancel
-    Published --> Cancelled : Cancel (Refund All)
-    Active --> Paused : Pause
-    Paused --> Active : Resume
+### Frontend
 
-    note right of Draft: Customer creates campaign\nusing template
-    note right of Published: Points locked in escrow
-    note right of Active: Workers claim & submit
-    note right of Reviewing: Customer reviews proofs
-    note right of Completed: Remaining points refunded
-```
+* Next.js
+* React
+* TypeScript
+* Tailwind CSS
+* shadcn/ui
 
----
+### Backend
 
-## Task & Submission Flow
+* NestJS
+* PostgreSQL
+* Redis
+* BullMQ
 
-```mermaid
-sequenceDiagram
-    actor Worker
-    participant FE as Frontend
-    participant BE as Backend
-    actor Customer
+### Blockchain
 
-    Worker->>FE: Browse Available Tasks
-    FE->>BE: GET /tasks/available
-    BE-->>FE: Return task list
-    Worker->>FE: Select & Claim Task
-    FE->>BE: POST /tasks/:id/claim
-    BE->>BE: Validate tier, limits, cooldown
-    BE->>BE: Lock task for worker
-    BE-->>FE: Task claimed
-
-    Worker->>FE: Upload proof screenshots
-    FE->>BE: POST /tasks/:id/submit {files}
-    BE->>BE: Validate files (5MB, jpg/png/webp)
-    BE->>BE: Store in Cloudflare R2
-    BE->>BE: Create submission
-    BE-->>FE: Submission created
-
-    Note over Customer: Customer reviews
-
-    Customer->>FE: Review submission
-    FE->>BE: POST /submissions/:id/approve
-    BE->>BE: Release reward to worker wallet
-    BE->>BE: Update worker reputation
-    BE-->>FE: Submission approved
-    FE-->>Worker: Reward received ✓
-```
-
----
-
-## Withdraw Flow
-
-```mermaid
-sequenceDiagram
-    actor Worker
-    participant FE as Frontend
-    participant BE as Backend
-    participant Queue as BullMQ
-    actor Admin
-    participant Blockchain as Base Network
-
-    Worker->>FE: Request Withdraw (min 10 USDC)
-    FE->>BE: POST /withdraw {amount, walletAddress}
-    BE->>BE: Validate balance & minimum
-    BE->>BE: Calculate fee (1%)
-    BE->>BE: Lock point balance
-    BE->>BE: Create withdraw request
-    BE->>Queue: Add to processing queue
-    BE-->>FE: Withdraw pending
-
-    Queue->>Admin: Notify new withdraw request
-    Admin->>FE: Review withdraw
-    FE->>BE: PATCH /withdraw/:id/approve
-    BE->>Queue: Process USDC transfer
-    Queue->>Blockchain: Transfer USDC to worker wallet
-    Blockchain-->>Queue: Transaction confirmed
-    Queue->>BE: Update withdraw status
-    BE-->>FE: Withdraw completed
-    FE-->>Worker: USDC received ✓
-```
+* Base
+* USDC
+* WalletConnect
+* MetaMask
+* viem
+* wagmi
 
 ---
 
@@ -313,6 +226,14 @@ Once running, visit [http://localhost:3001/api/docs](http://localhost:3001/api/d
 
 ---
 
+## Current Status
+
+**Version:** `v0.1.0`
+
+Veon is currently under active development. The first release focuses on delivering a secure and scalable foundation, including authentication, wallet integration, campaign management, task processing, escrow, and reputation systems.
+
+---
+
 ## License
 
-Private - All rights reserved.
+This project is currently proprietary and under active development. Licensing details will be announced in a future release.
