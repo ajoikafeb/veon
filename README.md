@@ -10,230 +10,174 @@ Unlike traditional micro-task platforms, Veon is built around a **trust-first ec
 
 ## Key Features
 
-* **Blockchain-Powered Economy**
-  * USDC payments on Base
-  * Internal Point System
-  * Secure escrow mechanism
-  * Transparent treasury management
+* **Blockchain-Powered Economy** — USDC payments on Base, internal Point system, secure escrow mechanism, transparent treasury management
 
-* **Trust-Based Identity**
-  * Wallet authentication
-  * Google, Twitter/X, and Discord integration
-  * Multi-level identity verification
-  * Anti multi-account protection
+* **Trust-Based Identity** — Wallet authentication, Google/Twitter/Discord integration, multi-level verification, anti multi-account protection
 
-* **Advanced Campaign Management**
-  * Reusable campaign templates
-  * Multi-step task workflows
-  * Bulk verification
-  * Campaign analytics
+* **Advanced Campaign Management** — Reusable templates, multi-step workflows, bulk verification, campaign analytics
 
-* **Worker Relationship Management**
-  * Trusted Workers
-  * Worker Groups
-  * Custom Worker Tags
-  * Reputation & Trust Score
+* **Worker Relationship Management** — Trusted Workers, Worker Groups, custom tags, reputation and trust score
 
-* **Built-in Marketplace Economy**
-  * Internal Point Wallet
-  * Deposit & Withdrawal
-  * Escrow-based reward distribution
-  * Automated transaction history
+* **Built-in Marketplace Economy** — Internal Point wallet, deposit and withdrawal, escrow-based rewards, automated transaction history
 
-* **Security First**
-  * Audit logs
-  * Role-based access control
-  * Fraud detection
-  * Wallet signature authentication
-
----
-
-## Vision
-
-To become the most trusted platform for social engagement campaigns by combining the transparency of blockchain with the flexibility of modern SaaS applications.
+* **Security First** — Audit logs, role-based access control, fraud detection, wallet signature authentication
 
 ---
 
 ## Architecture
 
-Veon is designed using a modular, domain-driven architecture to support long-term scalability.
+```mermaid
+graph TB
+    Client["Client"]
+    API["NestJS API"]
+    DB[("PostgreSQL")]
+    Redis[("Redis")]
+    Queue["BullMQ"]
+    Blockchain["Base Network"]
 
-Core domains include:
-
-* Identity
-* Campaign
-* Template
-* Submission
-* Wallet
-* Treasury
-* Reputation
-* Analytics
-* Notification
-* Audit
-* Blockchain Integration
-
-This architecture enables Veon to scale from thousands to millions of tasks without requiring major architectural changes.
-
----
-
-## Supported Platforms (MVP)
-
-* Twitter / X
-* Instagram
-* TikTok
-* YouTube
-* Facebook
-
-Additional platforms will be introduced in future releases.
-
----
-
-## Core Principles
-
-* Trust over quantity
-* Security by design
-* Transparent economy
-* Modular architecture
-* API-first development
-* Scalable infrastructure
-* Developer-friendly codebase
-
----
-
-## Technology Stack
-
-### Frontend
-
-* Next.js
-* React
-* TypeScript
-* Tailwind CSS
-* shadcn/ui
-
-### Backend
-
-* NestJS
-* PostgreSQL
-* Redis
-* BullMQ
-
-### Blockchain
-
-* Base
-* USDC
-* WalletConnect
-* MetaMask
-* viem
-* wagmi
-
----
-
-## Package Structure
-
-```
-veon/
-├── apps/
-│   ├── api/                    # NestJS Backend
-│   │   ├── src/
-│   │   │   ├── auth/           # Authentication
-│   │   │   ├── users/          # User management
-│   │   │   ├── wallet/         # Wallet & Point system
-│   │   │   ├── campaigns/      # Campaign engine
-│   │   │   ├── templates/      # Template builder
-│   │   │   ├── tasks/          # Task engine
-│   │   │   ├── withdraw/       # Withdraw system
-│   │   │   ├── notifications/  # Notification system
-│   │   │   ├── categories/     # Task categories
-│   │   │   ├── treasury/       # Treasury management
-│   │   │   ├── settings/       # Platform settings
-│   │   │   ├── reputation/     # Reputation system
-│   │   │   ├── trusted-workers/# Trusted worker
-│   │   │   ├── worker-groups/  # Worker groups
-│   │   │   └── audit/          # Audit logging
-│   │   └── prisma/             # Database schema
-│   │
-│   └── web/                    # Next.js Frontend
-│       └── src/
-│           ├── app/            # App Router pages
-│           ├── components/     # UI components
-│           ├── hooks/          # Custom hooks
-│           ├── lib/            # Utilities
-│           └── stores/         # State management
-│
-└── packages/
-    └── shared/                 # Shared utilities
+    Client -->|"REST API"| API
+    API --> DB
+    API --> Redis
+    API --> Queue
+    API -->|"USDC Transfer"| Blockchain
 ```
 
 ---
 
-## Quick Start
+## Core Flows
 
-### Prerequisites
+### Authentication
 
-- Node.js 20+
-- pnpm 9+
-- PostgreSQL 15+
-- Redis 7+
+```mermaid
+sequenceDiagram
+    actor User
+    participant FE as Frontend
+    participant BE as Backend
+    participant Google as Google OAuth
+    participant Wallet as MetaMask
 
-### Setup
+    User->>FE: Login with Google
+    FE->>Google: Redirect OAuth
+    Google-->>FE: Auth code
+    FE->>BE: POST /auth/google/callback
+    BE->>Google: Exchange token
+    Google-->>BE: User info
+    BE-->>FE: JWT cookie
 
-```bash
-# Clone
-git clone https://github.com/ajoikafeb/veon.git
-cd veon
+    Note over User,Wallet: Optional: Connect Wallet
 
-# Install dependencies
-pnpm install
-
-# Setup environment
-cp .env.example .env
-# Edit .env with your config
-
-# Setup database
-pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
-
-# Start development
-pnpm dev          # Backend (port 3001)
-pnpm dev:web      # Frontend (port 3000)
+    User->>FE: Connect Wallet
+    FE->>Wallet: Request connection
+    Wallet-->>FE: Address + signature
+    FE->>BE: POST /auth/wallet/verify
+    BE->>BE: Verify SIWE signature
+    BE-->>FE: Updated tier
 ```
 
-### Available Scripts
+### Deposit
 
-| Script | Description |
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant FE as Frontend
+    participant BE as Backend
+    participant Wallet as Customer Wallet
+    participant Blockchain as Base Network
+
+    Customer->>FE: Deposit USDC
+    FE->>Wallet: Request transfer
+    Wallet->>Blockchain: Transfer to Treasury
+    Blockchain-->>BE: Transfer event
+    BE->>BE: Validate transaction
+    BE->>BE: Mint points (1 USDC = 100 pts)
+    BE->>BE: Update balance
+    BE-->>FE: Balance updated
+```
+
+### Campaign Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> Published : Lock Points
+    Published --> Active : Worker Claims
+    Active --> Reviewing : All Submitted
+    Reviewing --> Completed : All Reviewed
+    Completed --> Closed : Refund Remaining
+    Active --> Paused : Pause
+    Paused --> Active : Resume
+```
+
+### Task and Submission
+
+```mermaid
+sequenceDiagram
+    actor Worker
+    participant FE as Frontend
+    participant BE as Backend
+    actor Customer
+
+    Worker->>FE: Browse Tasks
+    FE->>BE: GET /tasks/available
+    BE-->>FE: Task list
+    Worker->>FE: Claim Task
+    FE->>BE: POST /tasks/:id/claim
+    BE-->>FE: Task claimed
+
+    Worker->>FE: Upload proof
+    FE->>BE: POST /tasks/:id/submit
+    BE->>BE: Validate + store files
+    BE-->>FE: Submission created
+
+    Customer->>FE: Review
+    FE->>BE: POST /submissions/:id/approve
+    BE->>BE: Release reward
+    BE-->>FE: Approved
+    FE-->>Worker: Reward received
+```
+
+### Withdraw
+
+```mermaid
+sequenceDiagram
+    actor Worker
+    participant FE as Frontend
+    participant BE as Backend
+    actor Admin
+    participant Blockchain as Base Network
+
+    Worker->>FE: Request Withdraw
+    FE->>BE: POST /withdraw
+    BE->>BE: Validate + lock balance
+    BE->>BE: Create request
+    BE-->>FE: Pending
+
+    Admin->>FE: Review
+    FE->>BE: Approve
+    BE->>Blockchain: Transfer USDC
+    Blockchain-->>BE: Confirmed
+    BE-->>FE: Completed
+    FE-->>Worker: USDC received
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
 |---|---|
-| `pnpm dev` | Start backend in dev mode |
-| `pnpm dev:web` | Start frontend in dev mode |
-| `pnpm build` | Build all packages |
-| `pnpm lint` | Lint all packages |
-| `pnpm db:generate` | Generate Prisma client |
-| `pnpm db:migrate` | Run database migrations |
-| `pnpm db:seed` | Seed database |
-| `pnpm db:reset` | Reset database |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS, shadcn/ui |
+| Backend | NestJS, PostgreSQL, Redis, BullMQ |
+| Blockchain | Base, USDC, MetaMask, WalletConnect, viem, wagmi |
 
 ---
 
-## API Documentation
+## Supported Platforms
 
-Once running, visit [http://localhost:3001/api/docs](http://localhost:3001/api/docs) for Swagger docs.
+Twitter / X, Instagram, TikTok, YouTube, Facebook
 
 ---
 
 ## Documentation
 
 - [Software Requirements Specification (SRS)](docs/SRS.md)
-
----
-
-## Current Status
-
-**Version:** `v0.1.0`
-
-Veon is currently under active development. The first release focuses on delivering a secure and scalable foundation, including authentication, wallet integration, campaign management, task processing, escrow, and reputation systems.
-
----
-
-## License
-
-This project is currently proprietary and under active development. Licensing details will be announced in a future release.
