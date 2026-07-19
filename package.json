@@ -1,0 +1,9 @@
+{
+  "name": "social-engagement-marketplace",
+  "private": true,
+  "scripts": {
+    "dev": "cd apps/api && npm run start:dev",
+    "dev:web": "cd apps/web && npm run dev",
+    "build": "cd apps/api && npm run build"
+  }
+}

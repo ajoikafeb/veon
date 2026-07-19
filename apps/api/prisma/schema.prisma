@@ -1,0 +1,771 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ──────────────────────────────────────────────
+
+enum UserRole {
+  CUSTOMER
+  WORKER
+  OWNER
+}
+
+enum IdentityTier {
+  SUS
+  GOODMAN
+  VERIFIED
+}
+
+enum CampaignStatus {
+  DRAFT
+  PUBLISHED
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum CampaignVisibility {
+  PUBLIC
+  PRIVATE
+  INVITE_ONLY
+}
+
+enum TaskStatus {
+  AVAILABLE
+  CLAIMED
+  SUBMITTED
+  APPROVED
+  REJECTED
+  TIMEOUT
+  CANCELLED
+}
+
+enum WithdrawStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TransactionType {
+  DEPOSIT
+  MINT
+  LOCK
+  UNLOCK
+  RELEASE
+  EARN
+  BURN
+  WITHDRAW
+  FEE
+}
+
+enum NotificationType {
+  TASK_APPROVED
+  TASK_REJECTED
+  CAMPAIGN_FINISHED
+  WITHDRAW_COMPLETED
+  WITHDRAW_FAILED
+  TRUSTED_WORKER_ADDED
+  TEMPLATE_UPDATED
+  DEPOSIT_CONFIRMED
+  GENERAL
+}
+
+enum SocialPlatform {
+  TWITTER
+  DISCORD
+  GOOGLE
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  FACEBOOK
+}
+
+// ─── VERIFICATION ENGINE ENUMS ────────────────────────
+
+enum VerificationMode {
+  MANUAL
+  HYBRID
+  AUTO
+}
+
+enum VerificationStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  REJECTED
+  REVIEW
+  FLAGGED
+  FROZEN
+}
+
+enum FraudSignalType {
+  DUPLICATE_SCREENSHOT
+  DUPLICATE_URL
+  DUPLICATE_COMMENT
+  VPN
+  PROXY
+  TOR
+  MULTIPLE_ACCOUNTS
+  RAPID_SUBMISSION
+  REPEATED_PATTERN
+  SUSPICIOUS_OCR
+  EDITED_SCREENSHOT
+  GEO_ANOMALY
+  DEVICE_FINGERPRINT_REUSE
+  SOCIAL_ACCOUNT_REUSE
+  WALLET_REUSE
+  IP_BLACKLISTED
+}
+
+enum VerificationCheckpoint {
+  SUBMITTED
+  VALIDATION
+  FRAUD_SCAN
+  DUPLICATE_SCAN
+  PLATFORM_VALIDATION
+  AI_ANALYSIS
+  OCR
+  RISK_ASSESSMENT
+  CONFIDENCE_ASSESSMENT
+  DECISION
+}
+
+enum BlacklistReason {
+  FRAUD
+  ABUSE
+  SPAM
+  CHARGEBACK
+  MANUAL
+  SYSTEM
+}
+
+enum WhitelistReason {
+  TRUSTED
+  VIP
+  PARTNER
+  MANUAL
+}
+
+// ─── USERS ──────────────────────────────────────────────
+
+model User {
+  id            String      @id @default(uuid())
+  email         String?     @unique
+  name          String?
+  avatar        String?
+  role          UserRole    @default(WORKER)
+  identityTier  IdentityTier @default(SUS)
+  googleId      String?     @unique
+  walletAddress String?     @unique
+  reputationScore Float     @default(0)
+  totalCompleted Int        @default(0)
+  totalRejected  Int        @default(0)
+  totalTimeout   Int        @default(0)
+  isActive      Boolean     @default(true)
+  isBanned      Boolean     @default(false)
+  country       String?
+  language      String?
+  twitterAge    DateTime?
+  walletAge     DateTime?
+  lastActiveAt  DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  wallet          Wallet?
+  socialAccounts  SocialAccount[]
+  identity        Identity?
+  templates       Template[]
+  campaigns       Campaign[]
+  claims          Claim[]
+  trustedWorkers  TrustedWorker[]    @relation("CustomerTrusted")
+  trustedByMe     TrustedWorker[]    @relation("WorkerTrusted")
+  workerGroups    WorkerGroup[]
+  workerTaggedBy  WorkerTag[]        @relation("WorkerTagCustomer")
+  workerTagsOwned WorkerTag[]        @relation("WorkerTagWorker")
+  groupMemberships WorkerGroupMember[]
+  notifications   Notification[]
+  withdraws       Withdraw[]
+  auditLogs       AuditLog[]
+  campaignTasks   CampaignTask[]     @relation("TaskWorker")
+  trustScore      TrustScore?
+  deviceFingerprints DeviceFingerprint[]
+  verificationReviews VerificationResult[]    @relation("VerificationReviewedBy")
+  verificationAuditEvents VerificationAuditEvent[] @relation("VerificationAuditActor")
+  createdBlacklistItems BlacklistedItem[] @relation("BlacklistCreator")
+  createdWhitelistItems WhitelistedItem[] @relation("WhitelistCreator")
+}
+
+// ─── IDENTITY ───────────────────────────────────────────
+
+model Identity {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  walletVerified  Boolean  @default(false)
+  twitterVerified Boolean  @default(false)
+  discordVerified Boolean  @default(false)
+  googleVerified  Boolean  @default(false)
+  walletSignature String?
+  verifiedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── SOCIAL ACCOUNTS ────────────────────────────────────
+
+model SocialAccount {
+  id           String         @id @default(uuid())
+  userId       String
+  platform     SocialPlatform
+  platformId   String
+  username     String
+  displayName  String?
+  avatar       String?
+  verified     Boolean        @default(false)
+  connectedAt  DateTime       @default(now())
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, platform])
+  @@unique([platform, platformId])
+}
+
+// ─── WALLETS ────────────────────────────────────────────
+
+model Wallet {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  availablePoint  BigInt   @default(0)
+  lockedPoint     BigInt   @default(0)
+  pendingWithdraw BigInt   @default(0)
+  lifetimeEarned  BigInt   @default(0)
+  lifetimeSpent   BigInt   @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  transactions WalletTransaction[]
+
+  userRelation User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WalletTransaction {
+  id          String          @id @default(uuid())
+  walletId    String
+  type        TransactionType
+  amount      BigInt
+  balance     BigInt          /// Balance after this transaction
+  referenceId String?         /// Related entity ID
+  referenceType String?       /// Related entity type
+  note        String?
+  createdAt   DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  @@index([walletId, createdAt])
+  @@index([type])
+}
+
+// ─── TEMPLATES ──────────────────────────────────────────
+
+model Template {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  platform    SocialPlatform
+  version     Int      @default(1)
+  isArchived  Boolean  @default(false)
+  isClone     Boolean  @default(false)
+  clonedFrom  String?
+  tasks       Json     /// Array of task step definitions
+  proofSchema Json     /// Required proof fields
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaigns Campaign[]
+
+  @@index([userId])
+}
+
+// ─── CATEGORIES ─────────────────────────────────────────
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  icon        String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  campaigns Campaign[]
+}
+
+// ─── CAMPAIGNS ──────────────────────────────────────────
+
+model Campaign {
+  id              String         @id @default(uuid())
+  userId          String
+  templateId      String?
+  categoryId      String?
+  name            String
+  description     String?
+  platform        SocialPlatform
+  status          CampaignStatus @default(DRAFT)
+  actions         Json           @default("[]") /// Array of action configs [{actionId, config}]
+  workerRequirements Json?       /// Worker eligibility filters
+  visibility      CampaignVisibility @default(PUBLIC)
+  rewardPerTask   BigInt         /// Point reward per approved task
+  totalBudget     BigInt         /// Total point budget
+  spentBudget     BigInt         @default(0)
+  workerNeeded    Int            /// Number of workers needed
+  workerClaimed   Int            @default(0)
+  workerCompleted Int            @default(0)
+  campaignFee     BigInt         @default(0)
+  startDate       DateTime?
+  endDate         DateTime?
+  publishedAt     DateTime?
+  completedAt     DateTime?
+  minTier         IdentityTier   @default(SUS)
+  minReputation   Float          @default(0)
+  country         String?
+  language        String?
+  trustedOnly     Boolean        @default(false)
+  workerGroupId   String?
+  claimTimeoutHours Int          @default(24)
+  dailyWorkerLimit  Int?
+  autoClose       Boolean        @default(true)
+  enableAppeal    Boolean        @default(false)
+  // ─── Verification Engine ──
+  verificationMode    VerificationMode @default(HYBRID)
+  autoApprove         Boolean          @default(false)
+  requireScreenshot   Boolean          @default(true)
+  requireOcrMatch     Boolean          @default(false)
+  requireTimestamp    Boolean          @default(false)
+  confidenceThreshold Int              @default(70)
+  riskThreshold       Int              @default(60)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template    Template?     @relation(fields: [templateId], references: [id])
+  category    Category?     @relation(fields: [categoryId], references: [id])
+  tasks       CampaignTask[]
+  workerGroup WorkerGroup?  @relation(fields: [workerGroupId], references: [id])
+
+  @@index([userId, status])
+  @@index([status, platform])
+  @@index([categoryId])
+}
+
+// ─── CAMPAIGN TASKS (Individual task slots) ─────────────
+
+model CampaignTask {
+  id          String     @id @default(uuid())
+  campaignId  String
+  workerId    String?
+  status      TaskStatus @default(AVAILABLE)
+  claimedAt   DateTime?
+  submittedAt DateTime?
+  approvedAt  DateTime?
+  rejectedAt  DateTime?
+  rejectReason String?
+  deadline    DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  worker   User?    @relation("TaskWorker", fields: [workerId], references: [id])
+  claim    Claim?
+  proofs   Proof[]
+  verification VerificationResult?
+
+  @@index([campaignId, status])
+  @@index([workerId, status])
+}
+
+// ─── CLAIMS ─────────────────────────────────────────────
+
+model Claim {
+  id            String   @id @default(uuid())
+  campaignTaskId String  @unique
+  workerId      String
+  claimedAt     DateTime @default(now())
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+
+  campaignTask CampaignTask @relation(fields: [campaignTaskId], references: [id], onDelete: Cascade)
+  worker      User?        @relation(fields: [workerId], references: [id])
+
+  @@index([workerId])
+}
+
+// ─── PROOFS ─────────────────────────────────────────────
+
+model Proof {
+  id              String   @id @default(uuid())
+  campaignTaskId  String
+  data            Json     /// Proof data matching template proofSchema
+  note            String?
+  reviewedAt      DateTime?
+  reviewNote      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  campaignTask CampaignTask @relation(fields: [campaignTaskId], references: [id], onDelete: Cascade)
+
+  @@index([campaignTaskId])
+}
+
+// ─── TRUSTED WORKERS ────────────────────────────────────
+
+model TrustedWorker {
+  id         String   @id @default(uuid())
+  customerId String
+  workerId   String
+  note       String?
+  createdAt  DateTime @default(now())
+
+  customer User @relation("CustomerTrusted", fields: [customerId], references: [id], onDelete: Cascade)
+  worker   User @relation("WorkerTrusted", fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, workerId])
+  @@index([customerId])
+}
+
+// ─── WORKER GROUPS ──────────────────────────────────────
+
+model WorkerGroup {
+  id         String   @id @default(uuid())
+  customerId String
+  name       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer   User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  members    WorkerGroupMember[]
+  campaigns  Campaign[]
+
+  @@unique([customerId, name])
+}
+
+model WorkerGroupMember {
+  id            String   @id @default(uuid())
+  workerGroupId String
+  workerId      String
+  addedAt       DateTime @default(now())
+
+  workerGroup WorkerGroup @relation(fields: [workerGroupId], references: [id], onDelete: Cascade)
+  worker      User        @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([workerGroupId, workerId])
+}
+
+// ─── WORKER TAGS ────────────────────────────────────────
+
+model WorkerTag {
+  id         String   @id @default(uuid())
+  customerId String
+  workerId   String
+  tag        String
+  createdAt  DateTime @default(now())
+
+  customer User @relation("WorkerTagCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  worker   User @relation("WorkerTagWorker", fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, workerId, tag])
+  @@index([customerId])
+}
+
+// ─── WITHDRAW ───────────────────────────────────────────
+
+model Withdraw {
+  id              String         @id @default(uuid())
+  userId          String
+  amount          BigInt
+  fee             BigInt         @default(0)
+  netAmount       BigInt
+  walletAddress   String
+  status          WithdrawStatus @default(PENDING)
+  txHash          String?
+  note            String?
+  processedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status])
+}
+
+// ─── NOTIFICATIONS ──────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType @default(GENERAL)
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+// ─── AUDIT LOG ──────────────────────────────────────────
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?
+  action       String
+  entity       String
+  entityId     String?
+  oldValues    Json?
+  newValues    Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@index([action])
+}
+
+// ─── TREASURY ───────────────────────────────────────────
+
+model Treasury {
+  id              String   @id @default(uuid())
+  totalUSDC       BigInt   @default(0)
+  totalPointMinted BigInt  @default(0)
+  totalPointBurned BigInt  @default(0)
+  totalFees       BigInt   @default(0)
+  totalCampaigns  Int      @default(0)
+  totalWorkers    Int      @default(0)
+  totalCustomers  Int      @default(0)
+  updatedAt       DateTime @updatedAt
+}
+
+// ─── SETTINGS ───────────────────────────────────────────
+
+model Setting {
+  id    String @id @default(uuid())
+  key   String @unique
+  value String
+  type  String @default("string")
+  note  String?
+  updatedAt DateTime @updatedAt
+}
+
+// ─── VERIFICATION ENGINE ──────────────────────────────
+
+model VerificationResult {
+  id                String             @id @default(uuid())
+  campaignTaskId    String             @unique
+  status            VerificationStatus @default(PENDING)
+  mode              VerificationMode   @default(HYBRID)
+  confidenceScore   Int                @default(0)
+  riskScore         Int                @default(0)
+  finalDecision     String?
+  decisionReason    String?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  campaignTask      CampaignTask       @relation(fields: [campaignTaskId], references: [id], onDelete: Cascade)
+  reviewedBy        User?              @relation("VerificationReviewedBy", fields: [reviewedById], references: [id])
+  checkpoints       VerificationCheckpointResult[]
+  fraudSignals      FraudSignal[]
+  imageAnalyses     ImageAnalysis[]
+  riskFactors       RiskFactor[]
+  duplicateChecks   DuplicateCheck[]
+  auditEvents       VerificationAuditEvent[]
+
+  @@index([campaignTaskId])
+  @@index([status])
+  @@index([confidenceScore, riskScore])
+}
+
+model VerificationCheckpointResult {
+  id               String                @id @default(uuid())
+  verificationId   String
+  checkpoint       VerificationCheckpoint
+  status           String
+  score            Int                   @default(0)
+  details          Json?
+  startedAt        DateTime              @default(now())
+  completedAt      DateTime?
+  errorMessage     String?
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId, checkpoint])
+}
+
+model FraudSignal {
+  id              String          @id @default(uuid())
+  verificationId  String
+  signalType      FraudSignalType
+  severity        Int             @default(50)
+  description     String
+  source          String?
+  metadata        Json?
+  detectedAt      DateTime        @default(now())
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+  @@index([signalType, detectedAt])
+}
+
+model RiskFactor {
+  id              String   @id @default(uuid())
+  verificationId  String
+  factor          String
+  score           Int      @default(0)
+  description     String?
+  metadata        Json?
+  createdAt       DateTime @default(now())
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+}
+
+model ImageAnalysis {
+  id               String   @id @default(uuid())
+  verificationId   String
+  imageUrl         String
+  phash            String?
+  md5Hash          String?
+  fileSize         Int?
+  dimensions       String?
+  ocrText          String?
+  ocrConfidence    Float?
+  isEdited         Boolean? @default(false)
+  metadata         Json?
+  analyzedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+  @@index([phash])
+  @@index([md5Hash])
+}
+
+model DuplicateCheck {
+  id                 String   @id @default(uuid())
+  verificationId     String
+  duplicateOfId      String?
+  duplicateOfProofId String?
+  matchType          String
+  confidence         Float    @default(0)
+  matchedValue       String?
+  metadata           Json?
+  createdAt          DateTime @default(now())
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+
+  @@index([verificationId])
+  @@index([duplicateOfId])
+}
+
+model DeviceFingerprint {
+  id              String   @id @default(uuid())
+  userId          String
+  fingerprintHash String
+  userAgent       String?
+  ipAddresses     String[]
+  firstSeen       DateTime @default(now())
+  lastSeen        DateTime @default(now())
+  riskScore       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([fingerprintHash])
+}
+
+model BlacklistedItem {
+  id             String          @id @default(uuid())
+  targetType     String
+  targetValue    String
+  reason         BlacklistReason @default(SYSTEM)
+  description    String?
+  expiresAt      DateTime?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+
+  createdBy User? @relation("BlacklistCreator", fields: [createdById], references: [id])
+
+  @@unique([targetType, targetValue])
+  @@index([targetType, targetValue])
+}
+
+model WhitelistedItem {
+  id             String          @id @default(uuid())
+  targetType     String
+  targetValue    String
+  reason         WhitelistReason @default(TRUSTED)
+  description    String?
+  expiresAt      DateTime?
+  createdById    String?
+  createdAt      DateTime        @default(now())
+
+  createdBy User? @relation("WhitelistCreator", fields: [createdById], references: [id])
+
+  @@unique([targetType, targetValue])
+  @@index([targetType, targetValue])
+}
+
+model TrustScore {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  score              Int      @default(50)
+  totalVerifications Int      @default(0)
+  totalFraudFlags    Int      @default(0)
+  totalRejections    Int      @default(0)
+  lastGoodBehavior   DateTime?
+  lastFraudDetected  DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationAuditEvent {
+  id              String   @id @default(uuid())
+  verificationId  String
+  event           String
+  actorId         String?
+  details         Json?
+  createdAt       DateTime @default(now())
+
+  verification VerificationResult @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  actor        User?              @relation("VerificationAuditActor", fields: [actorId], references: [id])
+
+  @@index([verificationId, createdAt])
+}
